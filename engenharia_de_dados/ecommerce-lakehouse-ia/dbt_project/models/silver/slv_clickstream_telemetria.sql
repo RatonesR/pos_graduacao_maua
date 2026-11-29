@@ -7,7 +7,8 @@ with clickstream_dedup as (
         dispositivo,
         duracao_segundos,
         cast(evento_timestamp as timestamp) as evento_timestamp
-    from read_parquet('s3://bronze/bronze.db/stream_clickstream_eventos/data/*/*.parquet')
+--    from read_parquet('s3://bronze/bronze.db/stream_clickstream_eventos/data/*/*.parquet')
+    from read_parquet('s3://bronze/stream_clickstream_eventos/dia_ingestao=*/*.parquet')
 ),
 iot_limpo as (
     select
@@ -22,7 +23,8 @@ iot_limpo as (
             else false
         end as alerta_risco_carga,
         cast(leitura_timestamp as timestamp) as leitura_timestamp
-    from read_parquet('s3://bronze/bronze.db/iot_telemetria_frota/data/*/*.parquet')
+--    from read_parquet('s3://bronze/bronze.db/iot_telemetria_frota/data/*/*.parquet')
+    from read_parquet('s3://bronze/iot_telemetria_frota/dia_ingestao=*/*.parquet')
     where temperatura_celsius between -30.0 and 60.0
 )
 select

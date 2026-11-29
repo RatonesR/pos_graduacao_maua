@@ -1,26 +1,25 @@
 import os
 from datetime import datetime, timezone
+import io
+import boto3
 import pandas as pd
 import pyarrow as pa
-from pyiceberg.catalog.sql import SqlCatalog
-from pyiceberg.exceptions import NamespaceAlreadyExistsError, NoSuchTableError
-from pyiceberg.transforms import DayTransform
+import pyarrow.parquet as pq
 
 
-def obter_catalogo_iceberg() -> SqlCatalog:
-    """Inicializa o catálogo Apache Iceberg apontando para o MinIO (S3)."""
-    os.makedirs("/opt/airflow/data", exist_ok=True)
-    return SqlCatalog(
-        "ecommerce_lakehouse",
-        **{
-            "uri": "sqlite:////opt/airflow/data/iceberg_catalog.db",
-            "warehouse": "s3://bronze",
-            "s3.endpoint": os.getenv("MINIO_ENDPOINT", "http://minio:9000"),
-            "s3.access-key-id": os.getenv("MINIO_ROOT_USER", "lakehouse_admin"),
-            "s3.secret-access-key": os.getenv("MINIO_ROOT_PASSWORD", "lakehouse_secret_2026"),
-            "s3.region": "us-east-1",
-            "s3.path-style-access": "true",
-        },
+def obter_cliente_s3():
+    """Inicializa o cliente S3 apontando para o MinIO."""
+    endpoint = os.getenv("MINIO_ENDPOINT", "http://minio:9000")
+    access_key = os.getenv("MINIO_ROOT_USER", "lakehouse_admin")
+    secret_key = os.getenv("MINIO_ROOT_PASSWORD", "lakehouse_secret_2026")
+    region = os.getenv("AWS_DEFAULT_REGION", "us-east-1")
+
+    return boto3.client(
+        "s3",
+        endpoint_url=endpoint,
+        aws_access_key_id=access_key,
+        aws_secret_access_key=secret_key,
+        region_name=region,
     )
 
 
@@ -30,35 +29,30 @@ def gravar_tabela_bronze(
     fonte_sistema: str,
     versao_schema: str = "1.0",
 ) -> str:
-    """Adiciona metadados técnicos e realiza escrita append-only ACID no Iceberg."""
+    """Adiciona metadados técnicos e grava lote append-only em Parquet no bucket bronze do MinIO."""
     df_enriquecido = df.copy()
     agora_utc = datetime.now(timezone.utc)
+    data_particao = agora_utc.strftime("%Y-%m-%d")
+    timestamp_arquivo = agora_utc.strftime("%Y%m%dT%H%M%S%fZ")
 
     df_enriquecido["_ingerido_em"] = agora_utc
     df_enriquecido["_fonte_sistema"] = fonte_sistema
     df_enriquecido["_versao_schema"] = versao_schema
 
     tabela_arrow = pa.Table.from_pandas(df_enriquecido, preserve_index=False)
-    catalogo = obter_catalogo_iceberg()
 
-    try:
-        catalogo.create_namespace("bronze")
-    except NamespaceAlreadyExistsError:
-        pass
+    buffer = io.BytesIO()
+    pq.write_table(tabela_arrow, buffer, compression="snappy")
+    buffer.seek(0)
 
-    identificador = f"bronze.{nome_tabela}"
+    bucket = "bronze"
+    chave_objeto = f"{nome_tabela}/dia_ingestao={data_particao}/part-{timestamp_arquivo}.parquet"
 
-    try:
-        tabela = catalogo.load_table(identificador)
-    except NoSuchTableError:
-        tabela = catalogo.create_table(
-            identifier=identificador,
-            schema=tabela_arrow.schema,
-        )
-        with tabela.update_spec() as spec:
-            spec.add_field("_ingerido_em", DayTransform(), "dia_ingestao")
+    s3_client = obter_cliente_s3()
+    s3_client.put_object(Bucket=bucket, Key=chave_objeto, Body=buffer.getvalue())
 
-    tabela.append(tabela_arrow)
-    snapshot_atual = tabela.current_snapshot().snapshot_id
-    print(f"[BRONZE OK] {identificador} | {len(df_enriquecido)} registros | snapshot_id={snapshot_atual}")
-    return str(snapshot_atual)
+    print(
+        f"[BRONZE OK] s3://{bucket}/{chave_objeto} | "
+        f"{len(df_enriquecido)} registros | fonte={fonte_sistema}"
+    )
+    return chave_objeto

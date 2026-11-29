@@ -10,6 +10,7 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-lakehouse_admin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-lakehouse_secret_2026}
       MINIO_DEFAULT_BUCKETS: "bronze,silver,gold,warehouse"
+    command: server /bitnami/minio/data --console-address ":9001"
     volumes:
       - minio_data:/bitnami/minio/data
     healthcheck:
@@ -42,7 +43,7 @@ services:
       postgres:
         condition: service_healthy
     env_file:
-      - ../.env.example
+      - ../.env
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-airflow}:${POSTGRES_PASSWORD:-airflow_pass}@postgres:5432/${POSTGRES_DB:-airflow}
@@ -62,7 +63,7 @@ services:
     ports:
       - "8080:8080"
     env_file:
-      - ../.env.example
+      - ../.env
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-airflow}:${POSTGRES_PASSWORD:-airflow_pass}@postgres:5432/${POSTGRES_DB:-airflow}
@@ -85,7 +86,7 @@ services:
       minio:
         condition: service_healthy
     env_file:
-      - ../.env.example
+      - ../.env
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-airflow}:${POSTGRES_PASSWORD:-airflow_pass}@postgres:5432/${POSTGRES_DB:-airflow}

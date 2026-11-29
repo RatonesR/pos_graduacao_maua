@@ -11,4 +11,5 @@ select
         'g'
     ) as texto_sanitizado,
     cast(criado_em as timestamp) as criado_em
-from read_parquet('s3://bronze/bronze.db/api_documentos_textuais/data/*/*.parquet')
+--from read_parquet('s3://bronze/bronze.db/api_documentos_textuais/data/*/*.parquet')
+from read_parquet('s3://bronze/api_documentos_textuais/dia_ingestao=*/*.parquet')

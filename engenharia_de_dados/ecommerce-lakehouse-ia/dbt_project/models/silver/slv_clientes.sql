@@ -1,6 +1,7 @@
 with raw_clientes as (
     select *
-    from read_parquet('s3://bronze/bronze.db/oltp_clientes_cdc/data/*/*.parquet')
+--    from read_parquet('s3://bronze/bronze.db/oltp_clientes_cdc/data/*/*.parquet')
+    from read_parquet('s3://bronze/oltp_clientes_cdc/dia_ingestao=*/*.parquet')
 ),
 deduplicado as (
     select

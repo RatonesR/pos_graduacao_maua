@@ -8,24 +8,25 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 USER airflow
 
-# Corrige o conflito de SSL para o boto3 rapidamente
-RUN pip install --no-cache-dir --upgrade pyopenssl cryptography
+ARG AIRFLOW_VERSION=2.10.5
+ARG PYTHON_VERSION=3.11
+ARG CONSTRAINT_URL="https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${PYTHON_VERSION}.txt"
 
-# Instala as bibliotecas do Lakehouse com versões compatíveis fixadas
+RUN pip install --no-cache-dir "apache-airflow==${AIRFLOW_VERSION}" --constraint "${CONSTRAINT_URL}"
+
 RUN pip install --no-cache-dir \
-    astronomer-cosmos==1.11.0 \
-    apache-airflow-providers-standard \
     boto3 \
     "dlt[duckdb,parquet]==1.8.0" \
-    "pyiceberg[s3fs,sql-sqlite]==0.9.0" \
+    "pyiceberg[s3fs]" \
     pandera==0.23.1 \
-    pyarrow==17.0.0 \
+    pyarrow \
     pandas \
     scikit-learn \
-    xgboost
+    xgboost \
+    --constraint "${CONSTRAINT_URL}"
 
-# Ambiente virtual isolado para o dbt-core + DuckDB
 RUN python -m venv /opt/airflow/dbt_venv && \
     /opt/airflow/dbt_venv/bin/pip install --no-cache-dir \
     dbt-core==1.9.4 \
-    dbt-duckdb==1.2.1
+    dbt-duckdb==1.9.2 \
+    astronomer-cosmos==1.11.0
